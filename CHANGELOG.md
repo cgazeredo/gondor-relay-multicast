@@ -4,6 +4,17 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 1.0.2 (2026-12-25)
+
+### Fixed
+
+- The relay went deaf, without any error, when a network interface was removed and created again. It now checks its interfaces every 30 seconds and exits, so that Docker or systemd starts it again.
+- Running out of file descriptors stopped the relay. Now only the new search is dropped, with a warning.
+
+### Added
+
+- A test that feeds thousands of corrupt packets to the relay.
+
 ## 1.0.1 (2026-12-25)
 
 ### Fixed

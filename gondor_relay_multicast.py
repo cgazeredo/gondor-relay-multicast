@@ -25,7 +25,7 @@ import sys
 import time
 import urllib.parse
 
-VERSION = '1.0.1'
+VERSION = '1.0.2'
 
 MDNS = ('224.0.0.251', 5353)
 SSDP = ('239.255.255.250', 1900)
@@ -35,6 +35,7 @@ SSDP_WAIT = 8.0         # seconds to wait for answers to a search
 LEGACY_WAIT = 3.0       # seconds to answer mDNS clients that do not use port 5353
 MAX_SESSIONS = 128      # SSDP searches (and legacy mDNS clients) tracked at once, per client network
 RATE, BURST = 200, 400  # packets per second accepted from each socket
+CHECK_INTERVAL = 30.0   # seconds between checks that our interfaces are still there
 
 # Linux constants missing from the socket module
 SIOCGIFADDR, SIOCGIFNETMASK = 0x8915, 0x891B
@@ -46,8 +47,9 @@ log = logging.getLogger('gondor-relay')
 class Interface:
     """A local interface with its primary IPv4 address."""
 
-    def __init__(self, name, address, network):
+    def __init__(self, name, address, network, index=0):
         self.name = name
+        self.index = index      # changes when an interface is removed and created again
         self.address = address
         self.network = ipaddress.ip_network(network, strict=False)
 
@@ -63,14 +65,14 @@ def local_interfaces():
     """List the interfaces that have an IPv4 address, using only the kernel."""
     found = []
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-        for _, name in socket.if_nameindex():
+        for index, name in socket.if_nameindex():
             request = struct.pack('256s', name.encode())
             try:
                 address = socket.inet_ntoa(fcntl.ioctl(s, SIOCGIFADDR, request)[20:24])
                 netmask = socket.inet_ntoa(fcntl.ioctl(s, SIOCGIFNETMASK, request)[20:24])
             except OSError:
                 continue
-            found.append(Interface(name, address, '%s/%s' % (address, netmask)))
+            found.append(Interface(name, address, '%s/%s' % (address, netmask), index))
     return found
 
 
@@ -278,10 +280,18 @@ class Relay:
                 log.warning('SSDP: too many searches, the one from %s was dropped', source[0])
                 return
             sockets = []
-            for device in self.devices:
-                s = sender(device, 0, 2)
+            try:
+                for device in self.devices:
+                    sockets.append(sender(device, 0, 2))
+            except OSError as e:
+                for s in sockets:
+                    s.close()
+                if e.errno not in (errno.EMFILE, errno.ENFILE, errno.ENOBUFS, errno.ENOMEM):
+                    raise
+                log.warning('SSDP: search from %s dropped: %s', source[0], e)
+                return
+            for s, device in zip(sockets, self.devices, strict=True):
                 self.listen(s, device, self.ssdp_answer_to(source, interface))
-                sockets.append(s)
         else:
             sockets = self.searches[source][2]
         self.searches[source] = (now + SSDP_WAIT, interface, sockets)
@@ -334,9 +344,28 @@ class Relay:
             handler(data, source, interface, now)
         self.expire(now)
 
+    def check_interfaces(self):
+        """Stop if an interface went away, even if it came back.
+
+        Our sockets stay tied to the old one and would never hear anything again,
+        without any error. Whoever started the relay has to start it again.
+        """
+        try:
+            present = {(i.index, i.name, i.address) for i in local_interfaces()}
+        except OSError as e:
+            log.warning('cannot check the interfaces: %s', e)
+            return
+        for i in self.clients + self.devices:
+            if (i.index, i.name, i.address) not in present:
+                raise OSError(errno.ENODEV, 'interface %s was removed or changed' % i)
+
     def run(self):
+        next_check = time.monotonic() + CHECK_INTERVAL
         while self.running:
             self.step()
+            if time.monotonic() >= next_check:
+                self.check_interfaces()
+                next_check = time.monotonic() + CHECK_INTERVAL
 
     def stop(self, *_):
         self.running = False

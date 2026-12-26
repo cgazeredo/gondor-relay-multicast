@@ -1,6 +1,8 @@
 """Unit tests. Run with: python3 -m unittest discover -s tests -v (Linux only, no root needed)."""
 
+import errno
 import os
+import random
 import struct
 import unittest
 
@@ -206,6 +208,50 @@ class RelayTest(unittest.TestCase):
         self.relay.mdns_from_client(query(1), phone, CLIENT, 0)
         self.assertIn(phone, self.relay.searches)
         self.assertIn(phone, self.relay.legacy)
+
+    def test_no_sockets_left_drops_only_the_search(self):
+        working = relay.sender
+        phone = ('192.168.10.20', 5000)
+        for error in (errno.EMFILE, errno.ENFILE):
+            def failing(*_, error=error):
+                raise OSError(error, 'no file descriptors')
+            relay.sender = failing
+            with self.assertLogs(relay.log, 'WARNING'):
+                self.relay.ssdp_from_client(SEARCH, phone, CLIENT, 0)
+            self.assertEqual(self.relay.searches, {})
+        relay.sender = working
+        self.relay.ssdp_from_client(SEARCH, phone, CLIENT, 0)
+        self.assertIn(phone, self.relay.searches)
+
+    def test_a_replaced_interface_stops_the_relay(self):
+        original = relay.local_interfaces
+        self.addCleanup(setattr, relay, 'local_interfaces', original)
+        relay.local_interfaces = lambda: [CLIENT, GUEST, DEVICE]
+        self.relay.check_interfaces()
+        again = relay.Interface(CLIENT.name, CLIENT.address, CLIENT.network, index=7)
+        for present in ([GUEST, DEVICE], [again, GUEST, DEVICE]):
+            relay.local_interfaces = lambda present=present: present
+            with self.assertRaises(OSError):
+                self.relay.check_interfaces()
+
+    def test_corrupt_packets_never_raise(self):
+        rng = random.Random(1)      # always the same packets
+        samples = [query(1, 0x8001), query(1, flags=0x8400), SEARCH, answer(b'http://192.168.30.11:7678/'),
+                   answer(b'http://[bad', b'NOTIFY * HTTP/1.1')]
+        phone, tv = ('192.168.10.20', 5353), ('192.168.30.11', 5353)
+        reply = self.relay.ssdp_answer_to(phone, CLIENT)
+        relay.log.disabled = True
+        self.addCleanup(setattr, relay.log, 'disabled', False)
+        for _ in range(5000):
+            packet = bytearray(rng.choice(samples))
+            for _ in range(rng.randrange(6)):
+                packet[rng.randrange(len(packet))] = rng.randrange(256)
+            packet = bytes(packet[:rng.randrange(len(packet) + 1)] if rng.random() < 0.5 else packet)
+            self.relay.mdns_from_client(packet, phone, CLIENT, 0)
+            self.relay.mdns_from_device(packet, tv, DEVICE, 0)
+            self.relay.ssdp_from_client(packet, phone, CLIENT, 0)
+            self.relay.ssdp_from_device(packet, tv, DEVICE, 0)
+            reply(packet, tv, DEVICE, 0)
 
 
 class ArgsTest(unittest.TestCase):

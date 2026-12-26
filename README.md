@@ -53,6 +53,8 @@ You need Linux 5.7 or newer and Python 3.11 or newer, on a machine with an addre
 python3 gondor_relay_multicast.py --clients 192.168.10.0/24 192.168.20.0/24 --devices 192.168.30.0/24
 ```
 
+Run it under something that starts it again when it exits, such as a systemd service with `Restart=always`. The relay exits on purpose when one of its interfaces is removed or changes.
+
 ### Firewall
 
 The relay does not open your firewall. Allow the client networks to connect to the device network. The device network does not need access to the clients for discovery to work.
@@ -89,7 +91,8 @@ Run with `--verbose` to see each query and answer.
 
 - IPv4 only.
 - No filter by mDNS service type yet: every mDNS answer from the device networks reaches every client network.
-- SSDP answers come from the relay's address, with the device's own address in `LOCATION`. A client that requires both to match will ignore them.
+- Answers come from the relay's address, with the device's own address inside. A client that uses the sender's address instead may list the device and then fail to connect. This may affect AirPlay pairing.
+- Some devices refuse connections from other networks, even when your firewall allows them. The relay cannot change that.
 
 Found a device or app that works, or one that does not? A [device report](https://github.com/cgazeredo/gondor-relay-multicast/issues/new?template=device_report.yml) helps others.
 
