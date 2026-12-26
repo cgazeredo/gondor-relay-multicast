@@ -10,6 +10,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 - The limit on simultaneous searches is now per client network. Before, one network could use every slot and stop the others from finding devices.
 
+### Changed
+
+- The Docker image uses Python 3.15.
+
 ## 1.0.0 (2026-12-25)
 
 First version, not published, based on [multicast-relay](https://github.com/alsmith/multicast-relay) at commit `461d1c9`.
