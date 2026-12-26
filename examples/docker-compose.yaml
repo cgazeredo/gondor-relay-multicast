@@ -1,0 +1,32 @@
+# Example: phones on VLANs 10 (home) and 20 (guests) find the TVs on VLAN 30 (media).
+# Change the parent interfaces, subnets and addresses to match your network.
+services:
+  gondor-relay:
+    build: ..
+    image: gondor-relay-multicast:1.0.0
+    container_name: gondor-relay
+    command: ["--clients", "192.168.10.0/24", "192.168.20.0/24", "--devices", "192.168.30.0/24"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    pids_limit: 16
+    networks:
+      home: { ipv4_address: 192.168.10.9 }
+      guest: { ipv4_address: 192.168.20.9 }
+      media: { ipv4_address: 192.168.30.9 }
+
+networks:
+  home:
+    driver: macvlan
+    driver_opts: { parent: eth0.10 }
+    ipam: { config: [{ subnet: 192.168.10.0/24, gateway: 192.168.10.1 }] }
+  guest:
+    driver: macvlan
+    driver_opts: { parent: eth0.20 }
+    ipam: { config: [{ subnet: 192.168.20.0/24, gateway: 192.168.20.1 }] }
+  media:
+    driver: macvlan
+    driver_opts: { parent: eth0.30 }
+    ipam: { config: [{ subnet: 192.168.30.0/24, gateway: 192.168.30.1 }] }

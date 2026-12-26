@@ -1,84 +1,119 @@
-Relay broadcast and multicast packets between interfaces
---------------------------------------------------------
+<p align="center"><img src="docs/banner.svg" alt="gondor-relay-multicast" width="100%"></p>
 
-Useful, for example, if you have Sonos speakers on one interface, or VLAN,
-and you want to be able to control them from devices on a different
-interface/VLAN. Similar for Chromecast devices.
+<p align="center">
+  <a href="https://github.com/cgazeredo/gondor-relay-multicast/actions/workflows/ci.yml"><img src="https://github.com/cgazeredo/gondor-relay-multicast/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="License: GPL-3.0"></a>
+  <img src="https://img.shields.io/badge/python-3.9%2B-blue" alt="Python 3.9+">
+  <img src="https://img.shields.io/badge/dependencies-none-brightgreen" alt="No dependencies">
+</p>
 
-By default, SSDP multicast packets received on 239.255.255.250:1900 are
-relayed to the other interfaces listed, as well as multicast DNS packets
-received on 224.0.0.251:5353.
+You moved your TVs and Chromecasts to their own VLAN, and now your phone cannot find them. This relay fixes that: it carries **mDNS** and **SSDP** discovery between networks, in one direction only, without root.
 
-Broadcast UDP packets received on port 6969 are also relayed by default:
-this is used by Sonos during the initial device-discovery phase, initiated
-by pressing either the infinity button or the play+volume up buttons,
-depending on your Sonos speaker.
+Like the beacons of Gondor, it only passes the signal along. Once a device is found, the client connects to it directly.
 
-Please note that even when your devices have discovered one another, at
-least in the Sonos case, a unicast connection will be established from
-the speakers back to the controlling-telephone. You will need to make sure
-that IP forwarding is enabled (`echo 1 > /proc/sys/net/ipv4/ip_forward`) and
-that no firewalling is in place that would prevent connections being
-established.
+Based on [multicast-relay](https://github.com/alsmith/multicast-relay) by Al Smith and contributors.
 
-`usage: multicast-relay.py [-h] --interfaces INTERFACE INTERFACE [INTERFACE ...] [--noTransmitInterfaces INTERFACE ...] [-ifFilter IFFILTER] [--relay BROADCAST_OR_MULTICAST:PORT [BROADCAST_OR_MULTICAST:PORT ...]] [--noMDNS] [--noSSDP] [--noSonosDiscovery] [--oneInterface] [--homebrewNetifaces] [--wait] [--listen REMOTE_ADDRESS [REMOTE_ADDRESS ...]] [--remote REMOTE_ADDRESS] [--remotePort PORT] [--remoteRetry SECS] [--foreground] [--logfile FILE] [--verbose]`
+## How it works
 
-`--interfaces` specifies the >= 2 interfaces that you desire to listen to and
-relay between. You can specify an interface by name, by IP address, or by
-network/netmask combination (e.g. 10.0.0.0/24 in the last case). With certain
-flags below, the minimum number of interfaces drops to >= 1.
+```mermaid
+flowchart LR
+    P["Client networks<br/>phones, computers"] -- "who is there?" --> R(("gondor-relay"))
+    R -- "who is there?" --> T["Device networks<br/>TVs, speakers"]
+    T -- "I am" --> R
+    R -- "I am" --> P
+    P == "music, video, control<br/>(through your firewall)" ==> T
+```
 
-`--noTransmitInterfaces` specifies interface(s) that are listen-only.
+You name the **client** networks and the **device** networks. Only this crosses between them:
 
-`--ifFilter` specifies a JSON file where one can state that a source address
-A.B.C.D/M is only to be relayed to specific interfaces. This can be useful
-in applications such as a hotel where relaying for one guest room may only
-discover device(s) that are in the same guest room. See example file
-`ifFilter.json`.
+| Protocol | From clients to devices | From devices to clients |
+|---|---|---|
+| mDNS (`224.0.0.251:5353`) | queries | answers and announcements |
+| SSDP (`239.255.255.250:1900`) | `M-SEARCH` | answers (to whoever asked) and `NOTIFY` |
 
-`--relay` specifies additional broadcast or multicast addresses to relay.
+Client networks never see each other through the relay, and devices cannot search the client networks.
 
-`--noMDNS` disables mDNS relaying.
+## Quick start
 
-`--noSSDP` disables SSDP relaying.
+### Docker
 
-`--noSonosDiscovery` disables broadcast udp/6969 relaying.
+The container needs one address on each network. [examples/docker-compose.yaml](examples/docker-compose.yaml) does that with macvlan. Set your own interfaces and addresses in it, then:
 
-`--oneInterface` support for one interface connected to two networks. Use with
-caution - watch out for packet storms (although the IP checksum list ought
-to still prevent such a thing from happening).
+```sh
+git clone https://github.com/cgazeredo/gondor-relay-multicast.git
+cd gondor-relay-multicast/examples
+docker compose up -d --build
+```
 
-`--homebrewNetifaces` attempt to use our own netifaces implementation, probably
-doesn't work on any other system than Linux but maybe useful for OpenWRT where
-it's rather tricky to compile up netifaces.
+### Without Docker
 
-`--allowNonEther` supports non-ethernet interfaces to be relayed [experimental].
+You need Linux 5.7 or newer and Python 3.9 or newer, on a machine with an address on each network:
 
-`--wait` indicates that the relay should wait for an IPv4 address to be assigned
-to each interface rather than bailing immediately if an interface is yet to be
-assigned an address.
+```sh
+python3 gondor_relay_multicast.py --clients 192.168.10.0/24 192.168.20.0/24 --devices 192.168.30.0/24
+```
 
-`--listen` for connections from the specified remote host(s) or network(s), for example `--listen 10.0.0.1 192.168.0.0/16`.
+### Firewall
 
-`--remote` connect to the specified remote host. If either --listen or --remote
-are specified, then one can also specify just one local interface with --interfaces.
+The relay does not open your firewall. Allow the client networks to connect to the device network. The device network does not need access to the clients for discovery to work.
 
-`--remotePort` use the specified port for remote communications (default: 1900).
+## Options
 
-`--remoteRetry` if the remote connection fails, wait at least this number of seconds before retrying (default: 5).
+| Option | Meaning |
+|---|---|
+| `--clients NETWORK ...` | networks that look for devices (required) |
+| `--devices NETWORK ...` | networks where the devices are (required) |
+| `--no-mdns` | do not relay mDNS |
+| `--no-ssdp` | do not relay SSDP |
+| `--verbose` | log every relayed packet |
+| `--version` | show the version |
 
-`--aes` use the specified string to encrypt/decrypt data packets.
+A network can be given as `A.B.C.D/M`, as the relay's own address on it, or as an interface name.
 
-`--foreground` stops the process forking itself off into the background. This
-flag also encourages logging to stdout as well as to the syslog.
+## Security
 
-`--logfile` saves log data to the specified file.
+- **No privileges.** Plain UDP sockets. The Docker image runs as `nobody`, and the example drops all capabilities and uses a read-only disk.
+- **One way.** Queries go to the devices and answers come back. Nothing else is relayed.
+- **Untrusted input.** The sender must be on the local network, queries must be well formed, and each socket has a rate limit.
+- **No pointing elsewhere.** An SSDP answer whose `LOCATION` is not the device's own address is dropped.
 
-`--verbose` steps up the logging.
+## Troubleshooting
 
-multicast-relay.py requires the python 'netifaces' package. Install via
-'easy_install netifaces' or 'pip install netifaces'. For ZeroShell users,
-please review [README-ZeroShell](README-ZeroShell.md) for further instructions.
+Run with `--verbose` to see each query and answer.
 
-Al Smith <ajs@aeschi.eu>
+- **mDNS works but SSDP does not:** a switch or access point may be doing IGMP snooping without a querier, so SSDP never reaches the relay.
+- **The device shows up but does not play:** the relay did its part. Check the firewall between the two networks.
+- **One app does not list the device:** try another app. Netflix, for example, [does not support casting](https://help.netflix.com/en/node/58351) to every device.
 
+## Limits
+
+- IPv4 only.
+- No filter by mDNS service type yet: every mDNS answer from the device networks reaches every client network.
+- SSDP answers come from the relay's address, with the device's own address in `LOCATION`. A client that requires both to match will ignore them.
+
+Reports about which devices and apps work are welcome.
+
+## Differences from multicast-relay
+
+- Plain UDP sockets instead of raw sockets. Packets leave with the relay's own address, so devices that ignore queries from other networks still answer.
+- A one-way policy instead of repeating everything everywhere.
+- Every SSDP search gets its own answers. The original remembers only the most recent one.
+- No dependencies outside the Python standard library.
+- **Removed:** remote relay, Sonos broadcast, custom relay addresses, interface filters, masquerading, the Kubernetes check and daemon mode. If you need those, use the original.
+
+See the [changelog](CHANGELOG.md) for the full list.
+
+## Development
+
+```sh
+python3 -W error -m unittest discover -s tests -v
+docker build -t gondor-relay-multicast:dev . && tests/lab/run.sh gondor-relay-multicast:dev
+```
+
+The second line runs an end-to-end test, with a fake TV and fake phones on isolated Docker networks, and removes everything afterwards.
+
+## Credits and license
+
+This is a derivative work of **[multicast-relay](https://github.com/alsmith/multicast-relay) by Al Smith and contributors**, whose full commit history is kept in this repository. Thank you.
+
+Licensed under the GNU General Public License version 3, like the original. See [LICENSE](LICENSE).

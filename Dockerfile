@@ -1,11 +1,8 @@
-FROM python:3-alpine AS build
-RUN apk add --no-cache gcc linux-headers musl-dev
-RUN pip wheel netifaces
+FROM python:3.14-alpine@sha256:9d944bbbe74e157fd2489f44c5217fdf29c5edde90a11f1a99626570ae0ce193
 
-FROM python:3-alpine
+COPY gondor_relay_multicast.py /
 
-COPY --from=build /netifaces*.whl /tmp
-RUN pip install /tmp/netifaces*.whl
-COPY multicast-relay.py /
+# Plain UDP on high ports: no root and no capabilities needed.
+USER 65534:65534
 
-ENTRYPOINT [ "python", "multicast-relay.py", "--foreground" ]
+ENTRYPOINT ["python3", "-I", "-B", "-u", "/gondor_relay_multicast.py"]
