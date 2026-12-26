@@ -86,6 +86,7 @@ Run with `--verbose` to see each query and answer.
 - **mDNS works but SSDP does not:** a switch or access point may be doing IGMP snooping without a querier, so SSDP never reaches the relay.
 - **The device shows up but does not play:** the relay did its part. Check the firewall between the two networks.
 - **One app does not list the device:** try another app. Netflix, for example, [does not support casting](https://help.netflix.com/en/node/58351) to every device.
+- **A TV does not show up in the YouTube app, but its answer appears in `--verbose`:** the TV may be refusing requests from other subnets. A Samsung AU7700 does this: it answers HTTP 401. A source NAT (masquerade) rule on the firewall fixed it, for traffic to the TV on TCP 7678, 8001, 8002, 8080 and 9197. Other models may differ; see [issue 6](https://github.com/cgazeredo/gondor-relay-multicast/issues/6).
 
 ## Limits
 
