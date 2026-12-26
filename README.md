@@ -37,13 +37,13 @@ Client networks never see each other through the relay, and devices cannot searc
 
 ### Docker
 
-The container needs one address on each network. [examples/docker-compose.yaml](examples/docker-compose.yaml) does that with macvlan. Set your own interfaces and addresses in it, then:
+The container needs one address on each network. [examples/docker-compose.yaml](examples/docker-compose.yaml) does that with macvlan. Copy it, set your own interfaces and addresses, then:
 
 ```sh
-git clone https://github.com/cgazeredo/gondor-relay-multicast.git
-cd gondor-relay-multicast/examples
-docker compose up -d --build
+docker compose up -d
 ```
+
+The image is `ghcr.io/cgazeredo/gondor-relay-multicast`, for amd64 and arm64. To build it yourself, run `docker build -t gondor-relay-multicast .` in this repository.
 
 ### Without Docker
 
