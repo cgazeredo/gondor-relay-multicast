@@ -12,7 +12,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- The Docker image uses Python 3.15.
+- The Docker image uses Python 3.15 and has only Python and the relay: no shell, no package manager, half the size.
 
 ## 1.0.0 (2026-12-25)
 

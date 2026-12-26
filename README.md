@@ -72,7 +72,7 @@ A network can be given as `A.B.C.D/M`, as the relay's own address on it, or as a
 
 ## Security
 
-- **No privileges.** Plain UDP sockets. The Docker image runs as `nobody`, and the example drops all capabilities and uses a read-only disk.
+- **No privileges.** Plain UDP sockets. The Docker image runs as `nobody` and has no shell or other programs. The example also drops all capabilities and uses a read-only disk.
 - **One way.** Queries go to the devices and answers come back. Nothing else is relayed.
 - **Untrusted input.** The sender must be on the local network, queries must be well formed, and each socket has a rate limit.
 - **No pointing elsewhere.** An SSDP answer whose `LOCATION` is not the device's own address is dropped.
