@@ -3,7 +3,7 @@
 <p align="center">
   <a href="https://github.com/cgazeredo/gondor-relay-multicast/actions/workflows/ci.yml"><img src="https://github.com/cgazeredo/gondor-relay-multicast/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="License: GPL-3.0"></a>
-  <img src="https://img.shields.io/badge/python-3.9%2B-blue" alt="Python 3.9+">
+  <img src="https://img.shields.io/badge/python-3.11%2B-blue" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/dependencies-none-brightgreen" alt="No dependencies">
 </p>
 
@@ -47,7 +47,7 @@ docker compose up -d --build
 
 ### Without Docker
 
-You need Linux 5.7 or newer and Python 3.9 or newer, on a machine with an address on each network:
+You need Linux 5.7 or newer and Python 3.11 or newer, on a machine with an address on each network:
 
 ```sh
 python3 gondor_relay_multicast.py --clients 192.168.10.0/24 192.168.20.0/24 --devices 192.168.30.0/24
@@ -91,7 +91,7 @@ Run with `--verbose` to see each query and answer.
 - No filter by mDNS service type yet: every mDNS answer from the device networks reaches every client network.
 - SSDP answers come from the relay's address, with the device's own address in `LOCATION`. A client that requires both to match will ignore them.
 
-Reports about which devices and apps work are welcome.
+Found a device or app that works, or one that does not? A [device report](https://github.com/cgazeredo/gondor-relay-multicast/issues/new?template=device_report.yml) helps others.
 
 ## Differences from multicast-relay
 
@@ -103,14 +103,9 @@ Reports about which devices and apps work are welcome.
 
 See the [changelog](CHANGELOG.md) for the full list.
 
-## Development
+## Contributing
 
-```sh
-python3 -W error -m unittest discover -s tests -v
-docker build -t gondor-relay-multicast:dev . && tests/lab/run.sh gondor-relay-multicast:dev
-```
-
-The second line runs an end-to-end test, with a fake TV and fake phones on isolated Docker networks, and removes everything afterwards.
+Bug reports, device reports and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains the setup, the tests and what fits the project. Please report security problems in private, as described in [SECURITY.md](SECURITY.md).
 
 ## Credits and license
 

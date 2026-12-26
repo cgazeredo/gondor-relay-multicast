@@ -1,5 +1,9 @@
 # Changelog
 
+Versions follow [Semantic Versioning](https://semver.org/).
+
+## Unreleased
+
 ## 1.0.0 (2026-12-25)
 
 First release, based on [multicast-relay](https://github.com/alsmith/multicast-relay) at commit `461d1c9`.

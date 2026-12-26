@@ -1,0 +1,33 @@
+name: Device report
+description: Tell others whether a device or app works through the relay
+labels: ["device report"]
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: Brand and model of the TV, speaker or player.
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: App and client
+      description: For example, YouTube on Android.
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Works
+        - The device is listed, but playback fails
+        - The device is not listed
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Anything others should know. Remove private data from logs.

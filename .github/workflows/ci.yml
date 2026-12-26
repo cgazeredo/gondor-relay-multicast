@@ -4,16 +4,26 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: pipx run ruff==0.17.8 check --output-format github .
+
   unit:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        python: ["3.9", "3.14"]
+        python: ["3.11", "3.14"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,4 +40,4 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build -t gondor-relay-multicast:ci .
-      - run: sh tests/lab/run.sh gondor-relay-multicast:ci
+      - run: tests/lab/run.sh gondor-relay-multicast:ci

@@ -1,0 +1,36 @@
+name: Bug report
+description: A device is not found, or the relay fails
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Before you paste anything, remove public IP addresses, MAC addresses and device names**.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Say what you expected to see too.
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Setup
+      description: The command line or Compose file, and which device and app you are using.
+      render: yaml
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log with --verbose
+      description: From the start of the relay until the problem.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of --version, or the first line of the log.
+    validations:
+      required: true

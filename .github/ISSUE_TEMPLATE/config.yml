@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://github.com/cgazeredo/gondor-relay-multicast/security/advisories/new
+    about: Use this private form instead of an issue.
+  - name: Troubleshooting
+    url: https://github.com/cgazeredo/gondor-relay-multicast#troubleshooting
+    about: Common causes when a device does not show up.
