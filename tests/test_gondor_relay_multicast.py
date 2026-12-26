@@ -138,15 +138,15 @@ class RelayTest(unittest.TestCase):
         return out
 
     def test_mdns_is_one_way(self):
-        phone, onn = ('192.168.10.20', 5353), ('192.168.30.10', 5353)
+        phone, tv = ('192.168.10.20', 5353), ('192.168.30.10', 5353)
         response = query(1, flags=0x8400)
         self.relay.mdns_from_client(query(0x8001), phone, CLIENT, 0)
         self.assertEqual(self.sent(), [('media', query(1), relay.MDNS)])
-        self.relay.mdns_from_device(response, onn, DEVICE, 0)
+        self.relay.mdns_from_device(response, tv, DEVICE, 0)
         self.assertEqual(self.sent(), [('home', response, relay.MDNS), ('guest', response, relay.MDNS)])
         # clients are not announced and devices cannot search
         self.relay.mdns_from_client(response, phone, CLIENT, 0)
-        self.relay.mdns_from_device(query(1), onn, DEVICE, 0)
+        self.relay.mdns_from_device(query(1), tv, DEVICE, 0)
         self.relay.mdns_from_device(response, ('192.168.30.10', 40000), DEVICE, 0)
         self.assertEqual(self.sent(), [])
 
@@ -196,6 +196,16 @@ class RelayTest(unittest.TestCase):
         self.assertEqual(self.relay.searches, {})
         self.assertEqual(len(self.relay.selector.registered), self.idle)
         self.assertEqual(sum(s.closed for s in self.created), relay.MAX_SESSIONS)
+
+    def test_one_network_cannot_starve_another(self):
+        for port in range(6000, 6000 + relay.MAX_SESSIONS + 20):
+            self.relay.ssdp_from_client(SEARCH, ('192.168.20.30', port), GUEST, 0)
+            self.relay.mdns_from_client(query(1), ('192.168.20.30', port), GUEST, 0)
+        phone = ('192.168.10.20', 5000)
+        self.relay.ssdp_from_client(SEARCH, phone, CLIENT, 0)
+        self.relay.mdns_from_client(query(1), phone, CLIENT, 0)
+        self.assertIn(phone, self.relay.searches)
+        self.assertIn(phone, self.relay.legacy)
 
 
 class ArgsTest(unittest.TestCase):

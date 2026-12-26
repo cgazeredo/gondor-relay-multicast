@@ -3,7 +3,7 @@
 services:
   gondor-relay:
     build: ..
-    image: gondor-relay-multicast:1.0.0
+    image: gondor-relay-multicast:1.0.1
     container_name: gondor-relay
     command: ["--clients", "192.168.10.0/24", "192.168.20.0/24", "--devices", "192.168.30.0/24"]
     restart: unless-stopped

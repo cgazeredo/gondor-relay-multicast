@@ -25,7 +25,7 @@ import sys
 import time
 import urllib.parse
 
-VERSION = '1.0.0'
+VERSION = '1.0.1'
 
 MDNS = ('224.0.0.251', 5353)
 SSDP = ('239.255.255.250', 1900)
@@ -33,7 +33,7 @@ MAX_PACKET = 9000
 
 SSDP_WAIT = 8.0         # seconds to wait for answers to a search
 LEGACY_WAIT = 3.0       # seconds to answer mDNS clients that do not use port 5353
-MAX_SESSIONS = 128      # SSDP searches (and legacy mDNS clients) tracked at once
+MAX_SESSIONS = 128      # SSDP searches (and legacy mDNS clients) tracked at once, per client network
 RATE, BURST = 200, 400  # packets per second accepted from each socket
 
 # Linux constants missing from the socket module
@@ -208,7 +208,7 @@ class Relay:
         self.selector = selectors.DefaultSelector()
         self.mdns_out, self.ssdp_out = {}, {}
         self.legacy = {}        # (client, port) -> (expiry, interface, query id)
-        self.searches = {}      # (client, port) -> (expiry, [sockets])
+        self.searches = {}      # (client, port) -> (expiry, interface, [sockets])
         self.running = True
 
         for interface in clients + devices:
@@ -237,6 +237,11 @@ class Relay:
                 raise
             log.warning('%s: cannot send to %s:%d: %s', what, *destination, e)
 
+    @staticmethod
+    def full(sessions, interface):
+        """Each client network has its own limit, so one cannot starve the others."""
+        return sum(entry[1] is interface for entry in sessions.values()) >= MAX_SESSIONS
+
     # mDNS
 
     def mdns_from_client(self, data, source, interface, now):
@@ -247,7 +252,7 @@ class Relay:
             log.info('mDNS: malformed query from %s dropped', source[0])
             return
         if source[1] != MDNS[1]:
-            if source not in self.legacy and len(self.legacy) >= MAX_SESSIONS:
+            if source not in self.legacy and self.full(self.legacy, interface):
                 log.warning('mDNS: too many clients, query from %s dropped', source[0])
                 return
             self.legacy[source] = (now + LEGACY_WAIT, interface, data[:2])
@@ -269,7 +274,7 @@ class Relay:
         if ssdp_kind(data) != 'search':
             return
         if source not in self.searches:
-            if len(self.searches) >= MAX_SESSIONS:
+            if self.full(self.searches, interface):
                 log.warning('SSDP: too many searches, the one from %s was dropped', source[0])
                 return
             sockets = []
@@ -278,8 +283,8 @@ class Relay:
                 self.listen(s, device, self.ssdp_answer_to(source, interface))
                 sockets.append(s)
         else:
-            sockets = self.searches[source][1]
-        self.searches[source] = (now + SSDP_WAIT, sockets)
+            sockets = self.searches[source][2]
+        self.searches[source] = (now + SSDP_WAIT, interface, sockets)
         for s in sockets:
             self.send(s, data, SSDP, 'SSDP search from %s' % source[0])
 
@@ -308,7 +313,7 @@ class Relay:
         for client in [c for c, entry in self.legacy.items() if entry[0] <= now]:
             del self.legacy[client]
         for client in [c for c, entry in self.searches.items() if entry[0] <= now]:
-            for s in self.searches.pop(client)[1]:
+            for s in self.searches.pop(client)[2]:
                 self.selector.unregister(s)
                 s.close()
 
